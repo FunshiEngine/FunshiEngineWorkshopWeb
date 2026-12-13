@@ -4,6 +4,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Los tipos de Node siguen a la versión con la que corre la web (22).
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+      # @astrojs/check todavía pide TypeScript 5.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     groups:
       menores:
         update-types: [minor, patch]
