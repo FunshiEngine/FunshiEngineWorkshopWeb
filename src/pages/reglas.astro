@@ -1,0 +1,70 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base titulo="Reglas" descripcion="Qué se puede publicar en el Workshop de FunshiEngine y cómo se revisa.">
+  <article class="reglas">
+    <h1>Reglas del Workshop</h1>
+    <p class="entrada">
+      El Workshop es el lugar donde la comunidad de FunshiEngine comparte mods, assets y plantillas. Estas reglas
+      valen para todo lo que se publica.
+    </p>
+
+    <h2>Lo que publicás es tuyo y es tu responsabilidad</h2>
+    <p>
+      Publicás bajo la licencia que elijas, y solo podés publicar material que hiciste vos o que tenés permiso para
+      redistribuir bajo esa licencia. Quien publica responde por el contenido y por la licencia que declara.
+    </p>
+
+    <h2>Qué no se puede publicar</h2>
+    <ul>
+      <li>Software que dañe la computadora de quien lo usa, robe datos o haga algo distinto de lo que dice.</li>
+      <li>Material de otras personas o empresas sin permiso, incluidos modelos, texturas, música y código.</li>
+      <li>Contenido sexual con menores, apología de la violencia o discriminación, o datos personales de terceros.</li>
+      <li>Paquetes que se hacen pasar por otro proyecto o por FunshiEngine.</li>
+    </ul>
+
+    <h2>Cómo se revisa</h2>
+    <p>
+      Todo archivo se revisa automáticamente al subirlo: que abra, que no tenga rutas peligrosas y, en los mods, que el
+      Funshi Hub lo pueda instalar. Los mods, y cualquier paquete que traiga ejecutables o bibliotecas nativas, además
+      los revisa una persona de moderación antes de publicarse. Los assets y plantillas sin código se publican al
+      momento y quedan sujetos a reportes.
+    </p>
+
+    <h2>Reportes y moderación</h2>
+    <p>
+      Cualquier cuenta puede reportar una publicación. Moderación puede ocultar publicaciones, rechazar versiones y
+      suspender cuentas; cada acción queda registrada con su motivo. Si moderación oculta algo tuyo, vas a ver el motivo
+      en tu cuenta.
+    </p>
+
+    <h2>Descargas</h2>
+    <p>
+      Para descargar hace falta una cuenta. Lo que bajás queda en tu biblioteca. Si quien lo publicó lo retira, lo seguís
+      teniendo; si moderación lo oculta por un problema de seguridad, deja de estar disponible.
+    </p>
+
+    <h2>Venta de contenido</h2>
+    <p>
+      Por ahora todo lo que se publica es gratis. La venta va a requerir verificar la identidad y los datos de
+      facturación de quien vende, y va a tener sus propias condiciones.
+    </p>
+  </article>
+</Base>
+
+<style>
+  .reglas {
+    max-width: 70ch;
+    margin: 12px 0 48px;
+  }
+  .entrada {
+    font-size: 1.15rem;
+  }
+  h2 {
+    margin-top: 36px;
+  }
+  li + li {
+    margin-top: 6px;
+  }
+</style>

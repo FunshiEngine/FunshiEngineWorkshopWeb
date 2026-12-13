@@ -1,0 +1,50 @@
+---
+import Base from '../../layouts/Base.astro';
+import { rutaInterna } from '../../lib/formato';
+
+const volver = rutaInterna(Astro.url.searchParams.get('volver'), '/cuenta');
+const { yo, api } = Astro.locals;
+if (yo?.usuario) return Astro.redirect(volver);
+
+let error = '';
+let usuario = '';
+let nombre = '';
+if (Astro.request.method === 'POST' && yo) {
+  const datos = await Astro.request.formData();
+  usuario = String(datos.get('usuario') ?? '').trim().toLowerCase();
+  nombre = String(datos.get('nombre') ?? '').trim().slice(0, 60);
+  if (datos.get('reglas') !== 'si') {
+    error = 'Para seguir tenés que aceptar las reglas del Workshop.';
+  } else {
+    const r = await api.pedir('POST', '/yo/usuario', { usuario, nombre, reglas: true });
+    if (r.ok) return Astro.redirect(volver, 303);
+    error = r.mensaje;
+  }
+}
+---
+
+<Base titulo="Elegí tu nombre" privada>
+  <div class="angosto">
+    <h1>Elegí tu nombre de usuario</h1>
+    <p class="suave">Aparece en tu perfil y en todo lo que publiques. Después no se puede cambiar.</p>
+    {error && <p class="mensaje mensaje-error" role="alert">{error}</p>}
+    <form method="post" class="campos">
+      <label for="usuario">Nombre de usuario</label>
+      <input id="usuario" name="usuario" type="text" required minlength="3" maxlength="30" pattern="[a-z0-9][a-z0-9._\-]{2,29}" autocomplete="username" autocapitalize="none" spellcheck="false" value={usuario} />
+      <label for="nombre">Nombre para mostrar <span class="ayuda">Opcional. Puede tener espacios y mayúsculas.</span></label>
+      <input id="nombre" name="nombre" type="text" maxlength="60" autocomplete="nickname" value={nombre} />
+      <label class="opcion">
+        <input type="checkbox" name="reglas" value="si" required />
+        Leí y acepto las <a href="/reglas" target="_blank">reglas del Workshop</a>
+      </label>
+      <button class="boton boton-principal" type="submit">Guardar y seguir</button>
+    </form>
+  </div>
+</Base>
+
+<style>
+  .angosto {
+    max-width: 480px;
+    margin: 40px auto;
+  }
+</style>

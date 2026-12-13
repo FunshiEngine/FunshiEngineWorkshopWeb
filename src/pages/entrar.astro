@@ -1,0 +1,75 @@
+---
+import Base from '../layouts/Base.astro';
+import { guardarVerificador } from '../lib/sesion';
+import { rutaInterna } from '../lib/formato';
+
+const volver = rutaInterna(Astro.url.searchParams.get('volver'), '/');
+if (Astro.locals.yo) return Astro.redirect(volver);
+
+const errores: Record<string, string> = {
+  enlace: 'El enlace venció o ya se usó. Pedí otro desde este navegador.',
+  github: 'No se pudo entrar con GitHub. Probá de nuevo.',
+};
+let aviso = errores[Astro.url.searchParams.get('error') ?? ''] ?? '';
+let enviado = '';
+let email = '';
+
+if (Astro.request.method === 'POST') {
+  const datos = await Astro.request.formData();
+  email = String(datos.get('email') ?? '').trim().slice(0, 254);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    aviso = 'Escribí un correo válido.';
+  } else {
+    const r = await Astro.locals.api.pedir<{ verificador: string }>('POST', '/sesion/enlace', { email, volver });
+    if (r.ok) {
+      guardarVerificador(Astro.cookies, r.datos.verificador);
+      // Se responde igual exista o no la cuenta.
+      enviado = email;
+    } else {
+      aviso = r.mensaje;
+    }
+  }
+}
+---
+
+<Base titulo="Entrar" privada>
+  <div class="entrar">
+    <h1>Entrar al Workshop</h1>
+    {
+      enviado ? (
+        <p class="mensaje mensaje-ok" role="status">
+          Te mandamos un enlace a <strong>{enviado}</strong>. Abrilo desde este mismo navegador para entrar.
+        </p>
+      ) : (
+        <>
+          <p class="suave">Con tu correo o tu cuenta de GitHub. Si es la primera vez, se crea la cuenta.</p>
+          {aviso && <p class="mensaje mensaje-error" role="alert">{aviso}</p>}
+          <form method="post" class="campos">
+            <label for="email">Correo</label>
+            <input id="email" name="email" type="email" required autocomplete="email" inputmode="email" value={email} />
+            <button class="boton boton-principal" type="submit">Mandarme un enlace</button>
+          </form>
+          <p class="o suave">o</p>
+          <form method="post" action="/auth/github">
+            <input type="hidden" name="volver" value={volver} />
+            <button class="boton" type="submit">Entrar con GitHub</button>
+          </form>
+        </>
+      )
+    }
+  </div>
+</Base>
+
+<style>
+  .entrar {
+    max-width: 420px;
+    margin: 48px auto;
+  }
+  .o {
+    margin: 20px 0 12px;
+  }
+  form .boton {
+    width: 100%;
+    justify-content: center;
+  }
+</style>

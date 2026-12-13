@@ -1,0 +1,190 @@
+---
+import Base from '../layouts/Base.astro';
+import Fila from '../components/Fila.astro';
+import { TIPOS, cantidad, esTipo, limpiarBusqueda } from '../lib/formato';
+import type { Catalogo } from '../lib/tipos';
+
+const parametros = Astro.url.searchParams;
+const tipoPedido = parametros.get('tipo');
+const tipo = esTipo(tipoPedido) ? tipoPedido : null;
+const q = limpiarBusqueda(parametros.get('q') ?? '');
+const orden = parametros.get('orden') === 'descargas' ? 'descargas' : 'recientes';
+const pagina = Math.max(1, Number.parseInt(parametros.get('pagina') ?? '1', 10) || 1);
+const filtrando = Boolean(tipo || q);
+
+const consulta = new URLSearchParams({ orden, pagina: String(pagina) });
+if (tipo) consulta.set('tipo', tipo);
+if (q) consulta.set('q', q);
+const r = await Astro.locals.api.pedir<Catalogo>('GET', `/catalogo?${consulta}`);
+const fallo = !r.ok;
+const lista = r.ok ? r.datos.items : [];
+const total = r.ok ? r.datos.total : 0;
+const paginas = r.ok ? Math.max(1, Math.ceil(total / r.datos.por_pagina)) : 1;
+
+const enlace = (cambios: Record<string, string | null>) => {
+  const u = new URLSearchParams();
+  const valores = { tipo, q: q || null, orden: orden === 'recientes' ? null : orden, pagina: null, ...cambios };
+  for (const [k, v] of Object.entries(valores)) if (v) u.set(k, v);
+  const s = u.toString();
+  return s ? `/?${s}` : '/';
+};
+---
+
+<Base titulo="Workshop">
+  <div class="encabezado">
+    <h1>Explorar</h1>
+  </div>
+
+  <form method="get" action="/" role="search" class="buscar">
+    {tipo && <input type="hidden" name="tipo" value={tipo} />}
+    {orden !== 'recientes' && <input type="hidden" name="orden" value={orden} />}
+    <label class="solo-lectores" for="q">Buscar</label>
+    <input id="q" type="search" name="q" value={q} placeholder="Buscar mods, assets, plantillas…" enterkeyhint="search" autocomplete="off" />
+    <button class="boton" type="submit">Buscar</button>
+  </form>
+
+  <nav aria-label="Tipo de publicación" class="tipos">
+    <a class="pildora" href={enlace({ tipo: null })} aria-current={tipo === null ? 'page' : undefined}>Todo</a>
+    {(Object.keys(TIPOS) as (keyof typeof TIPOS)[]).map((t) => (
+      <a class="pildora" href={enlace({ tipo: t })} aria-current={tipo === t ? 'page' : undefined}>{TIPOS[t].plural}</a>
+    ))}
+  </nav>
+
+  {fallo && <p class="mensaje mensaje-error">No se pudo cargar el catálogo. Probá de nuevo en un rato.</p>}
+
+  {
+    !fallo && lista.length === 0 && (
+      <div class="vacio">
+        {filtrando ? (
+          <p>No hay publicaciones que coincidan. <a href="/">Ver todo el Workshop</a></p>
+        ) : (
+          <>
+            <p>Todavía no hay nada publicado. El Workshop se llena con lo que suba la comunidad.</p>
+            <a class="boton boton-principal" href="/publicar">Publicar lo primero</a>
+          </>
+        )}
+      </div>
+    )
+  }
+
+  {
+    lista.length > 0 && (
+      <div class="resultado">
+        <p class="suave">
+          {cantidad(total)} {total === 1 ? 'pieza' : 'piezas'}
+        </p>
+        <nav aria-label="Orden" class="orden">
+          <a href={enlace({ orden: null })} aria-current={orden === 'recientes' ? 'page' : undefined}>Más nuevas</a>
+          <a href={enlace({ orden: 'descargas' })} aria-current={orden === 'descargas' ? 'page' : undefined}>Más bajadas</a>
+        </nav>
+      </div>
+    )
+  }
+
+  <ul class="lista-piezas" role="list">
+    {lista.map((p, i) => <li><Fila p={p} primera={i === 0} /></li>)}
+  </ul>
+  {
+    paginas > 1 && (
+      <nav class="paginas" aria-label="Páginas">
+        {pagina > 1 ? <a href={enlace({ pagina: pagina > 2 ? String(pagina - 1) : null })}>Anteriores</a> : <span />}
+        <span>Página {pagina} de {paginas}</span>
+        {pagina < paginas ? <a href={enlace({ pagina: String(pagina + 1) })}>Siguientes</a> : <span />}
+      </nav>
+    )
+  }
+</Base>
+
+<style>
+  .encabezado {
+    margin: 12px 0 20px;
+  }
+  .buscar {
+    display: flex;
+    gap: 8px;
+    max-width: 640px;
+    margin-bottom: 14px;
+  }
+  .buscar input {
+    flex: 1;
+    min-width: 0;
+    border-radius: 999px;
+    padding-inline: 20px;
+  }
+  .buscar .boton {
+    flex: none;
+  }
+  .tipos {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+  .resultado {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--borde);
+    padding-bottom: 6px;
+  }
+  .resultado p {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  .orden {
+    display: flex;
+    gap: 4px;
+  }
+  .orden a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 10px;
+    color: var(--texto-suave);
+    text-decoration: none;
+    font-size: 0.9rem;
+  }
+  .orden a[aria-current='page'] {
+    color: var(--texto);
+    font-weight: 700;
+  }
+  @media (max-width: 640px) {
+    .encabezado {
+      margin: 4px 0 16px;
+    }
+    .buscar .boton {
+      display: none;
+    }
+    .tipos {
+      overflow-x: auto;
+      scrollbar-width: none;
+      width: calc(100% + 2 * var(--margen));
+      margin-inline: calc(-1 * var(--margen));
+      padding-inline: var(--margen);
+    }
+    .tipos::-webkit-scrollbar {
+      display: none;
+    }
+    .tipos .pildora {
+      flex: none;
+    }
+  }
+  .paginas {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    color: var(--texto-suave);
+  }
+  .vacio {
+    padding: 48px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .vacio p {
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /cuenta
+Disallow: /publicar
+Disallow: /biblioteca
+Disallow: /moderacion
+Disallow: /api/

@@ -1,0 +1,86 @@
+---
+import { TIPOS, cantidad } from '../lib/formato';
+import type { Item } from '../lib/tipos';
+
+interface Props {
+  p: Item;
+  /** La primera fila visible carga su imagen enseguida. */
+  primera?: boolean;
+}
+const { p, primera = false } = Astro.props;
+const imagen = p.miniatura;
+const autor = p.creador.nombre;
+---
+
+<a class="fila" href={`/p/${p.slug}`}>
+  {
+    imagen ? (
+      <img src={imagen.url} alt="" width="72" height="72" loading={primera ? 'eager' : 'lazy'} fetchpriority={primera ? 'high' : undefined} decoding="async" />
+    ) : (
+      <span class="sin-captura" aria-hidden="true">
+        {p.titulo.charAt(0).toUpperCase()}
+      </span>
+    )
+  }
+  <span class="texto">
+    <span class="titulo">{p.titulo}</span>
+    <span class="datos">{TIPOS[p.tipo].singular} · {autor}</span>
+    <span class="datos">{cantidad(p.descargas)} {p.descargas === 1 ? 'descarga' : 'descargas'} · {p.precio_centavos === 0 ? 'Gratis' : `$ ${cantidad(p.precio_centavos / 100)}`}</span>
+  </span>
+</a>
+
+<style>
+  .fila {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    padding: 8px 0;
+    text-decoration: none;
+    color: inherit;
+    border-radius: 16px;
+  }
+  img,
+  .sin-captura {
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: 14px;
+    background: var(--panel);
+  }
+  .sin-captura {
+    display: grid;
+    place-items: center;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--texto-suave);
+  }
+  .texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .titulo {
+    font-weight: 700;
+    font-size: 1.02rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .datos {
+    color: var(--texto-suave);
+    font-size: 0.86rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .datos + .datos {
+    font-size: 0.8rem;
+  }
+  @media (hover: hover) {
+    .fila:hover .titulo {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+</style>

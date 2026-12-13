@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.astro/
+.env
+.env.*
+!.env.ejemplo
+desarrollo/datos/
+*.log
+.local/

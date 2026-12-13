@@ -1,0 +1,306 @@
+---
+import '../estilos/global.css';
+
+interface Props {
+  titulo: string;
+  descripcion?: string;
+  /** Las páginas privadas no se indexan. */
+  privada?: boolean;
+}
+
+const { titulo, descripcion = 'Mods, assets y plantillas para FunshiEngine, publicados por la comunidad.', privada = false } = Astro.props;
+const { yo } = Astro.locals;
+const perfil = yo;
+const cuenta = yo;
+const esModerador = perfil?.rol === 'moderador' || perfil?.rol === 'admin';
+const ruta = Astro.url.pathname;
+const sitioPrincipal = import.meta.env.PUBLIC_SITIO_PRINCIPAL ?? 'https://funshiengine.github.io/WebSite/';
+const cuentaHref = cuenta ? '/cuenta' : `/entrar?volver=${encodeURIComponent(ruta)}`;
+const actual = (r: string) => (ruta === r || (r !== '/' && ruta.startsWith(r + '/')) ? 'page' : undefined);
+const tituloCompleto = titulo === 'Workshop' ? 'Workshop de FunshiEngine' : `${titulo} · Workshop de FunshiEngine`;
+---
+
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{tituloCompleto}</title>
+    <meta name="description" content={descripcion} />
+    {privada && <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#1a1b1f" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="saltar" href="#contenido">Ir al contenido</a>
+    <header class="cabecera">
+      <div class="cabecera-dentro">
+        <a class="marca" href="/" translate="no">FunshiEngine <span>Workshop</span></a>
+        <nav aria-label="Principal">
+          <a href="/" aria-current={actual('/')}>Explorar</a>
+          <a href="/publicar" aria-current={actual('/publicar')}>Publicar</a>
+          {cuenta && <a href="/biblioteca" aria-current={actual('/biblioteca')}>Biblioteca</a>}
+          {esModerador && <a href="/moderacion" aria-current={actual('/moderacion')}>Moderación</a>}
+        </nav>
+        <div class="sesion">
+          {
+            cuenta ? (
+              <>
+                <a class="usuario" href="/cuenta" aria-current={actual('/cuenta')}>
+                  {perfil?.usuario ? perfil.nombre_visible || perfil.usuario : 'Mi cuenta'}
+                </a>
+                <form method="post" action="/salir">
+                  <button class="enlace" type="submit">Salir</button>
+                </form>
+              </>
+            ) : (
+              <a class="boton" href={`/entrar?volver=${encodeURIComponent(ruta)}`}>Entrar</a>
+            )
+          }
+        </div>
+      </div>
+    </header>
+    <main id="contenido">
+      <slot />
+    </main>
+    <footer class="pie">
+      <div class="pie-dentro">
+        <p>Cada creador publica bajo su propia licencia y responde por lo que sube.</p>
+        <nav aria-label="Pie">
+          <a href="/reglas">Reglas del Workshop</a>
+          <a href={sitioPrincipal}>Sitio de FunshiEngine</a>
+        </nav>
+      </div>
+    </footer>
+    <nav class="pestanas" aria-label="Secciones">
+      <a href="/" aria-current={actual('/')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+        Explorar
+      </a>
+      <a href="/biblioteca" aria-current={actual('/biblioteca')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3 .8-3.6 14.5-3-.8" /></svg>
+        Biblioteca
+      </a>
+      <a href="/publicar" aria-current={actual('/publicar')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5" /><path d="M12 8.5v7M8.5 12h7" /></svg>
+        Publicar
+      </a>
+      {esModerador && (
+        <a href="/moderacion" aria-current={actual('/moderacion')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19 6v5.5c0 4.2-3 7.4-7 9-4-1.6-7-4.8-7-9V6z" /><path d="m9 12 2 2 4-4" /></svg>
+          Moderación
+        </a>
+      )}
+      <a href={cuentaHref} aria-current={actual('/cuenta') ?? actual('/entrar')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3" /></svg>
+        {cuenta ? 'Cuenta' : 'Entrar'}
+      </a>
+    </nav>
+  </body>
+</html>
+
+<style>
+  .saltar {
+    position: absolute;
+    left: -9999px;
+  }
+  .saltar:focus {
+    left: 16px;
+    top: 12px;
+    z-index: 10;
+    background: var(--accion);
+    color: var(--accion-texto);
+    padding: 8px 14px;
+    border-radius: var(--radio-campo);
+  }
+  .cabecera {
+    border-bottom: 1px solid var(--borde);
+  }
+  .cabecera-dentro,
+  .pie-dentro {
+    max-width: var(--ancho);
+    margin: 0 auto;
+    padding: 14px var(--margen);
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+  .marca {
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .marca span {
+    font-weight: 400;
+    color: var(--texto-suave);
+  }
+  nav {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  nav a,
+  .sesion a:not(.boton),
+  .enlace {
+    color: var(--texto-suave);
+    text-decoration: none;
+  }
+  nav a:hover,
+  nav a[aria-current='page'],
+  .sesion a:hover,
+  .sesion a[aria-current='page'],
+  .enlace:hover {
+    color: var(--texto);
+  }
+  .sesion {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .sesion form {
+    margin: 0;
+  }
+  .enlace {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  .pie {
+    border-top: 1px solid var(--borde);
+    color: var(--texto-suave);
+    font-size: 0.9rem;
+  }
+  .pie-dentro {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding-block: 24px;
+  }
+  .pie p {
+    margin: 0;
+  }
+  @media (max-width: 720px) {
+    .cabecera-dentro {
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding-bottom: 8px;
+    }
+    .marca {
+      font-size: 1.05rem;
+    }
+    .sesion {
+      gap: 14px;
+      min-width: 0;
+    }
+    .sesion .enlace,
+    .usuario {
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .usuario {
+      display: block;
+      line-height: 40px;
+    }
+    .usuario {
+      max-width: 9rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cabecera nav {
+      order: 3;
+      width: calc(100% + 2 * var(--margen));
+      margin-inline: calc(-1 * var(--margen));
+      padding-inline: calc(var(--margen) - 10px);
+      flex-wrap: nowrap;
+      gap: 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .cabecera nav::-webkit-scrollbar {
+      display: none;
+    }
+    .cabecera nav a {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 999px;
+    }
+    .cabecera nav a[aria-current='page'] {
+      background: var(--seleccion);
+      color: var(--seleccion-texto);
+    }
+    .pie-dentro {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+  }
+
+  /* En el teléfono la navegación va abajo, al alcance del pulgar. */
+  .pestanas {
+    display: none;
+  }
+  @media (max-width: 720px) {
+    body {
+      padding-bottom: calc(68px + env(safe-area-inset-bottom));
+    }
+    .cabecera nav,
+    .sesion {
+      display: none;
+    }
+    .cabecera {
+      border-bottom: 0;
+    }
+    .cabecera-dentro {
+      padding-block: 12px 0;
+    }
+    .pestanas {
+      display: flex;
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 20;
+      gap: 0;
+      flex-wrap: nowrap;
+      background: rgb(19 20 23 / 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--borde);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .pestanas a {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-height: 64px;
+      font-size: 0.72rem;
+      color: var(--texto-suave);
+      text-decoration: none;
+    }
+    .pestanas a[aria-current='page'] {
+      color: var(--accion);
+      font-weight: 700;
+    }
+    .pestanas svg {
+      width: 24px;
+      height: 24px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .pestanas a[aria-current='page'] svg {
+      stroke-width: 2.3;
+    }
+  }
+</style>

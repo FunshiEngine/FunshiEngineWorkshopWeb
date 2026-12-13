@@ -1,0 +1,109 @@
+---
+import Base from '../layouts/Base.astro';
+import { ESTADOS_PUBLICACION, TIPOS, fecha, type Tipo } from '../lib/formato';
+import type { Imagen } from '../lib/tipos';
+
+type Fila = {
+  slug: string;
+  titulo: string;
+  tipo: Tipo;
+  estado: string;
+  ultima_version: string | null;
+  ultima_id: string | null;
+  miniatura: Imagen | null;
+  agregada: string;
+};
+const r = await Astro.locals.api.pedir<Fila[]>('GET', '/biblioteca');
+const filas = r.ok ? r.datos : [];
+const fallo = !r.ok;
+---
+
+<Base titulo="Biblioteca" privada>
+  <h1>Tu biblioteca</h1>
+  <p class="suave">Todo lo que bajaste del Workshop queda acá, aunque después lo retiren.</p>
+  {fallo && <p class="mensaje mensaje-error">{r.mensaje}</p>}
+  {fallo ? null : filas.length === 0 ? (
+    <p>Todavía no bajaste nada. <a href="/">Explorá el Workshop</a></p>
+  ) : (
+    <ul class="lista" role="list">
+      {filas.map((p) => {
+        const img = p.miniatura;
+        const visible = p.estado === 'publicada';
+        return (
+          <li>
+            {img ? <img src={img.url} alt="" width={img.ancho} height={img.alto} loading="lazy" /> : <span class="sin" aria-hidden="true">{p.titulo.charAt(0)}</span>}
+            <div>
+              {visible ? <a href={`/p/${p.slug}`} class="titulo">{p.titulo}</a> : <span class="titulo">{p.titulo}</span>}
+              <div class="suave">
+                {TIPOS[p.tipo].singular}. Bajado el {fecha(p.agregada)}{p.ultima_version && <>. Última versión {p.ultima_version}</>}
+                {!visible && <> <span class="estado">{ESTADOS_PUBLICACION[p.estado]?.texto}</span></>}
+              </div>
+            </div>
+            {p.ultima_id && (
+              <form method="post" action="/api/descargar">
+                <input type="hidden" name="version" value={p.ultima_id} />
+                <button class="boton" type="submit" aria-label={`Descargar ${p.titulo} ${p.ultima_version}`}>Descargar</button>
+              </form>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  )}
+</Base>
+
+<style>
+  .lista {
+    list-style: none;
+    padding: 0;
+    margin: 20px 0 0;
+    display: grid;
+    max-width: 880px;
+  }
+  .lista li {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--borde);
+  }
+  img,
+  .sin {
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: 14px;
+    background: var(--panel);
+  }
+  .sin {
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 1.6rem;
+    color: var(--texto-suave);
+  }
+  .lista li > div {
+    min-width: 0;
+  }
+  form {
+    margin: 0;
+  }
+  .titulo {
+    display: block;
+    font-weight: 700;
+    font-size: 1.02rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .suave {
+    font-size: 0.86rem;
+  }
+  @media (max-width: 640px) {
+    .lista .boton {
+      padding-inline: 14px;
+      border-radius: 999px;
+    }
+  }
+</style>

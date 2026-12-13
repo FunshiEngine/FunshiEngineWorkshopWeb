@@ -1,0 +1,130 @@
+---
+import Base from '../../layouts/Base.astro';
+import { ESTADOS_PUBLICACION, TIPOS, fecha, type Tipo } from '../../lib/formato';
+import type { Yo } from '../../lib/api';
+
+const { yo, api } = Astro.locals;
+if (!yo) return Astro.redirect('/entrar?volver=/cuenta');
+if (!yo.usuario) return Astro.redirect('/cuenta/bienvenida?volver=/cuenta');
+
+let error = '';
+let guardado = false;
+let perfil: Yo = yo;
+let nombre = yo.nombre_visible;
+let bio = yo.bio;
+
+if (Astro.request.method === 'POST') {
+  const datos = await Astro.request.formData();
+  nombre = String(datos.get('nombre') ?? '').trim().slice(0, 60);
+  bio = String(datos.get('bio') ?? '').trim().slice(0, 500);
+  const r = await api.pedir<Yo>('PATCH', '/yo', { nombre_visible: nombre, bio });
+  if (r.ok) {
+    guardado = true;
+    perfil = r.datos;
+  } else error = r.mensaje;
+}
+const cuenta = perfil;
+
+type Mia = { id: string; slug: string; tipo: string; titulo: string; estado: string; descargas: number; actualizada: string; en_revision: number };
+const rMias = await api.pedir<Mia[]>('GET', '/mias');
+const mias = rMias.ok ? rMias.datos : [];
+const pendientes = (p: Mia) => p.en_revision;
+---
+
+<Base titulo="Tu cuenta" privada>
+  <h1>Tu cuenta</h1>
+  <p class="suave">
+    Entraste como <strong>{perfil.usuario}</strong>{cuenta.email && <> con {cuenta.email}</>}. <a href={`/u/${perfil.usuario}`}>Ver tu perfil público</a>
+  </p>
+  <form method="post" action="/salir" class="salir">
+    <button class="boton" type="submit">Cerrar sesión</button>
+  </form>
+  {perfil.suspendido && (
+    <p class="mensaje mensaje-error">Tu cuenta está suspendida: no podés publicar ni reportar mientras moderación lo revisa.</p>
+  )}
+
+  <div class="dos">
+    <section>
+      <div class="titulo-seccion">
+        <h2>Tus publicaciones</h2>
+        <a class="boton boton-principal" href="/publicar">Nueva publicación</a>
+      </div>
+      {
+        (mias ?? []).length === 0 ? (
+          <p class="suave">Todavía no publicaste nada.</p>
+        ) : (
+          <table class="apilable">
+            <thead>
+              <tr><th scope="col">Título</th><th scope="col">Estado</th><th scope="col">Descargas</th><th scope="col">Cambios</th></tr>
+            </thead>
+            <tbody>
+              {(mias ?? []).map((p) => (
+                <tr>
+                  <td class="principal-celda">
+                    <a href={`/publicar/${p.id}`}>{p.titulo}</a>
+                    <span class="suave"> {TIPOS[p.tipo as Tipo].singular}</span>
+                  </td>
+                  <td data-etiqueta="Estado">
+                    <span class="estados">
+                      <span class:list={['estado', ESTADOS_PUBLICACION[p.estado]?.clase]}>{ESTADOS_PUBLICACION[p.estado]?.texto}</span>
+                      {pendientes(p) > 0 && <span class="estado estado-aviso">Versión en revisión</span>}
+                    </span>
+                  </td>
+                  <td data-etiqueta="Descargas">{p.descargas}</td>
+                  <td data-etiqueta="Cambios" class="suave">{fecha(p.actualizada)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+    </section>
+
+    <section>
+      <h2>Perfil</h2>
+      {error && <p class="mensaje mensaje-error" role="alert">{error}</p>}
+      {guardado && <p class="mensaje mensaje-ok" role="status">Guardado.</p>}
+      <form method="post" class="campos">
+        <label for="nombre">Nombre para mostrar</label>
+        <input id="nombre" name="nombre" type="text" maxlength="60" value={nombre} />
+        <label for="bio">Sobre vos <span class="ayuda">Hasta 500 caracteres.</span></label>
+        <textarea id="bio" name="bio" maxlength="500" rows="5">{bio}</textarea>
+        <button class="boton" type="submit">Guardar perfil</button>
+      </form>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .salir {
+    margin: 12px 0 0;
+  }
+  .dos {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    gap: 48px;
+    margin-top: 32px;
+  }
+  .titulo-seccion {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+  .titulo-seccion h2 {
+    margin: 0;
+  }
+  .estados {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  @media (max-width: 900px) {
+    .dos {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

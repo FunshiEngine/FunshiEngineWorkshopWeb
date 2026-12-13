@@ -1,0 +1,84 @@
+---
+import Base from '../../layouts/Base.astro';
+import { TIPOS, esTipo, type Tipo } from '../../lib/formato';
+
+const { yo, api } = Astro.locals;
+if (!yo?.usuario) return Astro.redirect('/cuenta/bienvenida?volver=/publicar');
+
+const AYUDA: Record<Tipo, string> = {
+  mod: 'Un paquete .fmod que instala el Funshi Hub. Antes de publicarse lo revisa moderación.',
+  assets: 'Modelos, texturas, sonidos y otros recursos en un .zip. Si no traen código, se publican al toque.',
+  plantilla: 'Un proyecto base para empezar un juego, en un .zip.',
+};
+
+let error = '';
+const valores = { tipo: 'assets' as Tipo, titulo: '', resumen: '', descripcion: '', etiquetas: '' };
+
+if (Astro.request.method === 'POST') {
+  const datos = await Astro.request.formData();
+  const tipo = String(datos.get('tipo') ?? '');
+  valores.tipo = esTipo(tipo) ? tipo : 'assets';
+  valores.titulo = String(datos.get('titulo') ?? '').trim().slice(0, 80);
+  valores.resumen = String(datos.get('resumen') ?? '').trim().slice(0, 160);
+  valores.descripcion = String(datos.get('descripcion') ?? '').trim().slice(0, 20000);
+  valores.etiquetas = String(datos.get('etiquetas') ?? '');
+  if (!esTipo(tipo)) error = 'Elegí qué vas a publicar.';
+  else {
+    const r = await api.pedir<{ id: string }>('POST', '/mias', { ...valores, tipo });
+    if (r.ok) return Astro.redirect(`/publicar/${r.datos.id}`, 303);
+    error = r.mensaje;
+  }
+}
+---
+
+<Base titulo="Publicar" privada>
+  <h1>Publicar en el Workshop</h1>
+  <p class="suave">Primero los datos; en el paso siguiente subís el archivo y las capturas.</p>
+  {error && <p class="mensaje mensaje-error" role="alert">{error}</p>}
+  <form method="post" class="campos">
+    <fieldset>
+      <legend>Qué vas a publicar</legend>
+      <div class="tipos">
+        {(Object.keys(TIPOS) as Tipo[]).map((t) => (
+          <label class="tipo">
+            <input type="radio" name="tipo" value={t} checked={valores.tipo === t} required />
+            <span>
+              <strong>{TIPOS[t].singular}</strong>
+              <span class="suave">{AYUDA[t]}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    <label for="titulo">Título</label>
+    <input id="titulo" name="titulo" type="text" required minlength="3" maxlength="80" value={valores.titulo} />
+    <label for="resumen">Resumen <span class="ayuda">Una línea que aparece debajo del título. Hasta 160 caracteres.</span></label>
+    <input id="resumen" name="resumen" type="text" maxlength="160" value={valores.resumen} />
+    <label for="descripcion">Descripción <span class="ayuda">Qué trae, cómo se usa y con qué versión del motor lo probaste.</span></label>
+    <textarea id="descripcion" name="descripcion" maxlength="20000" rows="8">{valores.descripcion}</textarea>
+    <label for="etiquetas">Etiquetas <span class="ayuda">Separadas por coma, hasta 8. Por ejemplo: texturas, bosque, pbr</span></label>
+    <input id="etiquetas" name="etiquetas" type="text" value={valores.etiquetas} />
+    <div>
+      <button class="boton boton-principal" type="submit">Guardar y seguir</button>
+    </div>
+  </form>
+</Base>
+
+<style>
+  .tipos {
+    display: grid;
+    gap: 12px;
+  }
+  .tipo {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    font-weight: 400;
+  }
+  .tipo input {
+    margin-top: 4px;
+  }
+  .tipo span {
+    display: grid;
+  }
+</style>

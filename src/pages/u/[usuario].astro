@@ -1,0 +1,47 @@
+---
+import Base from '../../layouts/Base.astro';
+import Fila from '../../components/Fila.astro';
+import { fecha } from '../../lib/formato';
+import type { Item } from '../../lib/tipos';
+
+const usuario = (Astro.params.usuario ?? '').toLowerCase();
+if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(usuario)) return Astro.rewrite('/404');
+const r = await Astro.locals.api.pedir<{ usuario: string; nombre: string; bio: string; creado: string; publicaciones: Item[] }>(
+  'GET',
+  `/usuarios/${usuario}`,
+);
+if (r.estado === 404) return Astro.rewrite('/404');
+if (!r.ok) return new Response(r.mensaje, { status: 503 });
+const perfil = r.datos;
+const lista = perfil.publicaciones;
+const nombre = perfil.nombre;
+---
+
+<Base titulo={nombre} descripcion={`Publicaciones de ${nombre} en el Workshop de FunshiEngine`}>
+  <div class="perfil">
+    <h1>{nombre}</h1>
+    <p class="suave">{perfil.usuario}. En el Workshop desde {fecha(perfil.creado)}</p>
+    {perfil.bio && <p class="bio">{perfil.bio}</p>}
+  </div>
+  {lista.length === 0 ? (
+    <p class="suave">No tiene publicaciones visibles.</p>
+  ) : (
+    <ul class="lista-piezas" role="list">
+      {lista.map((p, i) => <li><Fila p={p} primera={i === 0} /></li>)}
+    </ul>
+  )}
+</Base>
+
+<style>
+  .perfil {
+    margin: 12px 0 36px;
+    max-width: 70ch;
+  }
+  .perfil p {
+    margin: 4px 0 0;
+  }
+  .bio {
+    margin-top: 14px !important;
+    white-space: pre-line;
+  }
+</style>

@@ -1,0 +1,434 @@
+/*
+ * Mismos colores que el Funshi Hub: superficies gris oscuro neutras, el color lo
+ * ponen las capturas de cada publicación y el violeta queda para la acción
+ * principal y lo seleccionado.
+ */
+@import '@fontsource-variable/bricolage-grotesque';
+
+:root {
+  color-scheme: dark;
+
+  --fondo: #1a1b1f;
+  --barra: #131417;
+  --panel: #212227;
+  --panel-alto: #292a30;
+  --texto: #e7e7ec;
+  --texto-suave: #b4b5be;
+  --borde: #34353c;
+  --borde-fuerte: #5a5b64;
+  --accion: #a166f5;
+  --accion-encima: #b07ff7;
+  --accion-apretada: #9152e8;
+  --accion-texto: #111114;
+  --seleccion: #290e53;
+  --seleccion-texto: #ffffff;
+  --exito: #4caf7d;
+  --aviso: #e0a33a;
+  --peligro: #ff8a80;
+
+  --fuente: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --radio-imagen: 14px;
+  --radio-campo: 10px;
+  --ancho: 1360px;
+  --margen: clamp(16px, 3vw, 40px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: var(--fuente);
+  font-size: 100%;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  overflow-wrap: break-word;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--ancho);
+  margin: 0 auto;
+  padding: 24px var(--margen) 64px;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: inherit;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  font-weight: 800;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+h3 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+p {
+  margin: 0;
+  max-width: 70ch;
+}
+
+.suave {
+  color: var(--texto-suave);
+}
+
+:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Botones */
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid var(--borde-fuerte);
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .boton:hover {
+    background: var(--panel);
+  }
+  .boton-principal:hover {
+    background: var(--accion-encima);
+    border-color: var(--accion-encima);
+  }
+}
+
+.boton:active {
+  background: var(--panel-alto);
+}
+
+.boton-principal {
+  background: var(--accion);
+  border-color: var(--accion);
+  color: var(--accion-texto);
+}
+
+.boton-principal:active {
+  background: var(--accion-apretada);
+  border-color: var(--accion-apretada);
+}
+
+.boton-peligro {
+  border-color: var(--peligro);
+  color: var(--peligro);
+}
+
+.boton[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Formularios */
+form.campos {
+  display: grid;
+  gap: 18px;
+  max-width: 640px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+label .ayuda {
+  font-weight: 400;
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+
+input[type='text'],
+input[type='email'],
+input[type='search'],
+input[type='file'],
+select,
+textarea {
+  font: inherit;
+  color: var(--texto);
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-campo);
+  padding: 10px 14px;
+  min-height: 44px;
+  width: 100%;
+}
+
+textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--borde-fuerte);
+}
+
+fieldset {
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-campo);
+  padding: 14px 18px;
+  margin: 0;
+}
+
+legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+.opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.opciones label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 400;
+}
+
+label.opcion {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-weight: 400;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accion);
+}
+
+/* Mensajes */
+.mensaje {
+  border-radius: var(--radio-campo);
+  padding: 12px 16px;
+  background: var(--panel);
+  border-left: 4px solid var(--texto-suave);
+  max-width: 70ch;
+}
+
+.mensaje-error {
+  border-left-color: var(--peligro);
+}
+
+.mensaje-ok {
+  border-left-color: var(--exito);
+}
+
+.mensaje-aviso {
+  border-left-color: var(--aviso);
+}
+
+/* Fichas de estado (Publicada, En revisión, ...) */
+.estado {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--panel-alto);
+}
+
+.estado-ok {
+  color: var(--exito);
+}
+
+.estado-aviso {
+  color: var(--aviso);
+}
+
+.estado-peligro {
+  color: var(--peligro);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borde);
+  vertical-align: top;
+}
+
+th {
+  color: var(--texto-suave);
+  font-weight: 600;
+}
+
+td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Las fichas de filtro y pestañas: blanco cómodo para el dedo. */
+.pildora {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  text-decoration: none;
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+
+.pildora[aria-current='page'] {
+  background: var(--seleccion);
+  color: var(--seleccion-texto);
+}
+
+@media (hover: hover) {
+  .pildora:hover {
+    color: var(--texto);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * En pantallas angostas las tablas se apilan: cada fila pasa a ser un bloque
+ * y cada celda muestra su encabezado (data-etiqueta) a la izquierda.
+ */
+@media (max-width: 640px) {
+  table.apilable,
+  table.apilable tbody,
+  table.apilable tr,
+  table.apilable td {
+    display: block;
+  }
+  table.apilable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table.apilable tr {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--borde);
+  }
+  table.apilable td {
+    border: 0;
+    padding: 3px 0;
+  }
+  table.apilable td[data-etiqueta] {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 12px;
+  }
+  table.apilable td[data-etiqueta]::before {
+    content: attr(data-etiqueta);
+    color: var(--texto-suave);
+  }
+  table.apilable td.principal-celda {
+    order: -1;
+    font-weight: 600;
+    font-size: 1.05rem;
+    padding-bottom: 6px;
+  }
+  table.apilable td:empty {
+    display: none;
+  }
+}
+
+/* Confirmación para lo que no se puede deshacer. */
+.confirmar {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+/* Lista de piezas: una columna en el teléfono, dos en pantallas anchas. */
+.lista-piezas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 48px;
+}
+.lista-piezas > li {
+  border-bottom: 1px solid var(--borde);
+  padding: 6px 0;
+}
+@media (min-width: 960px) {
+  .lista-piezas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

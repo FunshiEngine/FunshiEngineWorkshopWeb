@@ -1,0 +1,151 @@
+---
+import { LICENCIAS } from '../lib/formato';
+
+interface Props {
+  publicacion: string;
+  tipo: 'mod' | 'assets' | 'plantilla';
+  sugerida: string;
+  maxMb: number;
+}
+const { publicacion, tipo, sugerida, maxMb } = Astro.props;
+const esMod = tipo === 'mod';
+---
+
+<form id="nueva-version" class="campos" data-publicacion={publicacion} novalidate>
+  <div class="fila">
+    <label for="version">Versión <span class="ayuda">Tres números, como 1.0.0{esMod && '. Tiene que coincidir con la del manifiesto'}.</span>
+      <input id="version" name="version" type="text" required pattern="[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}" value={sugerida} inputmode="decimal" />
+    </label>
+    {
+      !esMod && (
+        <label for="rango_motor">Versión del motor <span class="ayuda">Opcional. Por ejemplo &gt;=0.5.0 o &gt;=0.5.0 &lt;0.6.0</span>
+          <input id="rango_motor" name="rango_motor" type="text" maxlength="40" spellcheck="false" />
+        </label>
+      )
+    }
+  </div>
+  <label for="licencia">Licencia <span class="ayuda">Bajo qué condiciones otros pueden usar lo que publicás.</span>
+    <select id="licencia" name="licencia" required>
+      <option value="">Elegí una licencia</option>
+      {LICENCIAS.map((l) => <option value={l.clave}>{l.nombre}</option>)}
+    </select>
+  </label>
+  <label for="licencia_texto" id="campo-licencia-texto" hidden>Texto de tu licencia
+    <textarea id="licencia_texto" name="licencia_texto" maxlength="20000" rows="6"></textarea>
+  </label>
+  <label for="notas">Notas de la versión <span class="ayuda">Qué cambió. Opcional.</span>
+    <textarea id="notas" name="notas" maxlength="5000" rows="4"></textarea>
+  </label>
+  <label for="archivo">Archivo <span class="ayuda">{esMod ? 'El .fmod que instala el Funshi Hub' : 'Un .zip'}, hasta {maxMb} MB.</span>
+    <input id="archivo" name="archivo" type="file" required accept={esMod ? '.fmod' : '.zip,application/zip'} />
+  </label>
+  <label class="opcion">
+    <input type="checkbox" name="responsable" value="si" required />
+    Tengo los derechos para publicar esto bajo la licencia elegida y me hago responsable de su contenido.
+  </label>
+  <div class="acciones">
+    <button class="boton boton-principal" type="submit">Subir versión</button>
+    <progress id="progreso" max="100" value="0" hidden></progress>
+  </div>
+  <p id="resultado" class="mensaje" role="status" hidden></p>
+</form>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('#nueva-version');
+  if (form) {
+    const licencia = form.querySelector<HTMLSelectElement>('#licencia')!;
+    const campoTexto = form.querySelector<HTMLElement>('#campo-licencia-texto')!;
+    const progreso = form.querySelector<HTMLProgressElement>('#progreso')!;
+    const resultado = form.querySelector<HTMLElement>('#resultado')!;
+    const boton = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+
+    licencia.addEventListener('change', () => {
+      campoTexto.hidden = licencia.value !== 'propia';
+    });
+
+    const mostrar = (texto: string, tipo: 'ok' | 'error' | 'aviso') => {
+      resultado.textContent = texto;
+      resultado.className = `mensaje mensaje-${tipo}`;
+      resultado.hidden = false;
+    };
+
+    const subir = (url: string, archivo: File) =>
+      new Promise<void>((listo, fallo) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', url);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) progreso.value = Math.round((e.loaded / e.total) * 100);
+        };
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? listo() : fallo(new Error(String(xhr.status))));
+        xhr.onerror = () => fallo(new Error('red'));
+        xhr.send(archivo);
+      });
+
+    form.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      if (!form.reportValidity()) return;
+      const datos = new FormData(form);
+      const archivo = datos.get('archivo') as File;
+      boton.disabled = true;
+      resultado.hidden = true;
+      try {
+        mostrar('Preparando la subida…', 'aviso');
+        const r1 = await fetch('/api/versiones', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            publicacion: form.dataset.publicacion,
+            version: datos.get('version'),
+            rango_motor: datos.get('rango_motor') ?? '',
+            licencia: datos.get('licencia'),
+            licencia_texto: datos.get('licencia_texto'),
+            notas: datos.get('notas'),
+            archivo_nombre: archivo.name,
+            tamano: archivo.size,
+          }),
+        });
+        const c1 = await r1.json().catch(() => null);
+        if (!r1.ok) throw new Error(c1?.mensaje ?? 'No se pudo preparar la subida.');
+
+        mostrar('Subiendo el archivo…', 'aviso');
+        progreso.hidden = false;
+        await subir(c1.url_subida, archivo).catch(() => {
+          throw new Error('Se cortó la subida. Revisá tu conexión y probá de nuevo.');
+        });
+
+        mostrar('Revisando el paquete…', 'aviso');
+        const r2 = await fetch(`/api/versiones/${c1.id}/finalizar`, { method: 'POST' });
+        const c2 = await r2.json().catch(() => null);
+        if (!r2.ok) throw new Error(c2?.mensaje ?? 'No se pudo revisar el paquete.');
+        mostrar(
+          c2.estado === 'aprobada'
+            ? 'Listo, la versión ya está publicada.'
+            : 'Listo. La versión quedó en revisión; te avisamos acá cuando moderación la apruebe.',
+          'ok',
+        );
+        setTimeout(() => location.reload(), 1200);
+      } catch (e) {
+        mostrar(e instanceof Error ? e.message : 'Algo falló. Probá de nuevo.', 'error');
+        boton.disabled = false;
+        progreso.hidden = true;
+      }
+    });
+  }
+</script>
+
+<style>
+  .fila {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+  }
+  .acciones {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  progress {
+    flex: 1;
+    accent-color: var(--accion);
+  }
+</style>

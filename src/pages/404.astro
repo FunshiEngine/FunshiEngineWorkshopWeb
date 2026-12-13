@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+Astro.response.status = 404;
+---
+
+<Base titulo="No encontrado">
+  <div class="nada">
+    <h1>No encontramos esa página</h1>
+    <p class="suave">Puede que la publicación se haya retirado o que la dirección esté mal escrita.</p>
+    <a class="boton" href="/">Volver al Workshop</a>
+  </div>
+</Base>
+
+<style>
+  .nada {
+    margin: 64px 0;
+  }
+</style>

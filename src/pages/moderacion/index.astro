@@ -1,0 +1,289 @@
+---
+import Base from '../../layouts/Base.astro';
+import { tomarAviso } from '../../lib/respuestas';
+import { MOTIVOS_REPORTE, ESTADOS_PUBLICACION, TIPOS, fecha, nombreLicencia, tamano, type Tipo } from '../../lib/formato';
+
+const { api, yo } = Astro.locals;
+const cuenta = yo;
+const ver = Astro.url.searchParams.get('ver');
+const pestana = ver === 'reportes' || ver === 'registro' ? ver : 'versiones';
+const aviso = tomarAviso(Astro.cookies);
+const errorAviso = aviso?.clave === 'error' ? aviso.mensaje : '';
+const ok = aviso?.clave === 'ok' ? aviso.mensaje : '';
+
+type Pendiente = {
+  id: string; version: string; licencia: string; tamano: number; sha256: string; plataformas: string[]; codigo_nativo: boolean; creada: string;
+  analisis: { entradas?: number; ejecutables?: string[]; binario?: string | null; manifiesto?: { id: string; nombre: string; version: string; versionMotor?: string; dependencias?: { id: string; versionMin: string; requerida: boolean }[] } | null } | null;
+  publicacion: { id: string; slug: string; titulo: string; tipo: Tipo; estado: string; creador: string; autor: { usuario: string; suspendido: boolean } | null } | null;
+};
+type Reporte = {
+  id: string; motivo: string; detalle: string; creado: string;
+  autor: { usuario: string } | null;
+  publicacion: { id: string; slug: string; titulo: string; estado: string; creador: string; dueno: { id: string; usuario: string; suspendido: boolean } | null } | null;
+};
+type Registro = { id: number; accion: string; objeto_tipo: string; nota: string; creado: string; moderador: { usuario: string } | null };
+
+const r = await api.pedir<{
+  versiones?: Pendiente[];
+  reportes?: Reporte[];
+  registro?: Registro[];
+  pendientes: { versiones: number; reportes: number };
+}>('GET', `/moderacion?ver=${pestana}`);
+const fallo = r.ok ? '' : r.mensaje;
+const versiones = (r.ok && r.datos.versiones) || [];
+const abiertos = (r.ok && r.datos.reportes) || [];
+const acciones = (r.ok && r.datos.registro) || [];
+const cVersiones = r.ok ? r.datos.pendientes.versiones : 0;
+const cReportes = r.ok ? r.datos.pendientes.reportes : 0;
+const error = errorAviso || fallo;
+
+const ACCIONES: Record<string, string> = {
+  aprobar_version: 'Aprobó una versión', rechazar_version: 'Rechazó una versión', ocultar: 'Ocultó una publicación',
+  mostrar: 'Volvió a mostrar una publicación', reporte_resuelto: 'Resolvió un reporte', reporte_descartado: 'Descartó un reporte',
+  suspender: 'Suspendió una cuenta', reactivar: 'Reactivó una cuenta',
+};
+---
+
+<Base titulo="Moderación" privada>
+  <h1>Moderación</h1>
+  <nav class="pestanas" aria-label="Secciones de moderación">
+    <a class="pildora" href="/moderacion" aria-current={pestana === 'versiones' ? 'page' : undefined}>Versiones en revisión ({cVersiones})</a>
+    <a class="pildora" href="/moderacion?ver=reportes" aria-current={pestana === 'reportes' ? 'page' : undefined}>Reportes abiertos ({cReportes})</a>
+    <a class="pildora" href="/moderacion?ver=registro" aria-current={pestana === 'registro' ? 'page' : undefined}>Registro</a>
+  </nav>
+  {error && <p class="mensaje mensaje-error" role="alert">{error}</p>}
+  {ok && <p class="mensaje mensaje-ok" role="status">{ok}</p>}
+
+  {pestana === 'versiones' && (
+    versiones.length === 0 ? <p class="suave">No hay versiones esperando revisión.</p> : (
+      <ol class="cola" role="list">
+        {versiones.map((v) => {
+          const p = v.publicacion!;
+          const m = v.analisis?.manifiesto;
+          const propia = p.creador === cuenta?.id;
+          return (
+            <li>
+              <div class="cabeza">
+                <h2>{p.titulo} {v.version}</h2>
+                <p class="suave">{TIPOS[p.tipo].singular} de {p.autor?.usuario}. Subida el {fecha(v.creada)}. {ESTADOS_PUBLICACION[p.estado]?.texto}</p>
+              </div>
+              <dl>
+                <dt>Licencia</dt><dd>{nombreLicencia(v.licencia)}</dd>
+                <dt>Archivo</dt><dd>{tamano(v.tamano)}, {v.analisis?.entradas ?? '?'} entradas</dd>
+                <dt>Sistemas</dt><dd>{v.plataformas.join(', ') || 'Ninguno detectado'}</dd>
+                {m && (<><dt>Manifiesto</dt><dd>{m.id}, {m.nombre}, versión {m.version}{m.versionMotor && `, motor ${m.versionMotor}`}</dd></>)}
+                {v.analisis?.binario && (<><dt>Binario</dt><dd><code>{v.analisis.binario}</code></dd></>)}
+                {(v.analisis?.ejecutables?.length ?? 0) > 0 && (<><dt>Ejecutables</dt><dd><code>{v.analisis!.ejecutables!.join(', ')}</code></dd></>)}
+                {(m?.dependencias?.length ?? 0) > 0 && (<><dt>Depende de</dt><dd>{m!.dependencias!.map((d) => `${d.id} ${d.versionMin}${d.requerida ? '' : ' (opcional)'}`).join(', ')}</dd></>)}
+                <dt>SHA-256</dt><dd><code class="huella">{v.sha256}</code></dd>
+              </dl>
+              <div class="acciones">
+                <form method="post" action="/api/moderacion/archivo">
+                  <input type="hidden" name="version" value={v.id} />
+                  <button class="boton" type="submit">Bajar para revisar</button>
+                </form>
+                {propia ? <p class="suave">Es tuya: la tiene que revisar otra persona.</p> : (
+                  <form method="post" action="/api/moderacion" class="decidir">
+                    <input type="hidden" name="id" value={v.id} />
+                    <label for={`nota-${v.id}`}>Nota <span class="ayuda">Obligatoria para rechazar; la ve quien publicó.</span></label>
+                    <textarea id={`nota-${v.id}`} name="nota" rows="2" maxlength="2000"></textarea>
+                    <div class="botones">
+                      <button class="boton boton-principal" type="submit" name="accion" value="aprobar">Aprobar y publicar</button>
+                      <button class="boton boton-peligro" type="submit" name="accion" value="rechazar">Rechazar</button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    )
+  )}
+
+  {pestana === 'reportes' && (
+    abiertos.length === 0 ? <p class="suave">No hay reportes abiertos.</p> : (
+      <ol class="cola" role="list">
+        {abiertos.map((r) => {
+          const p = r.publicacion!;
+          return (
+            <li>
+              <div class="cabeza">
+                <h2>{p.estado === 'publicada' ? <a href={`/p/${p.slug}`}>{p.titulo}</a> : p.titulo}</h2>
+                <p class="suave">{MOTIVOS_REPORTE[r.motivo]}. Reportó {r.autor?.usuario} el {fecha(r.creado)}. {ESTADOS_PUBLICACION[p.estado]?.texto}</p>
+              </div>
+              {r.detalle && <p class="detalle">{r.detalle}</p>}
+              <form method="post" action="/api/moderacion" class="decidir">
+                <input type="hidden" name="pestana" value="reportes" />
+                <label for={`nota-${r.id}`}>Nota <span class="ayuda">Obligatoria para ocultar o suspender.</span></label>
+                <textarea id={`nota-${r.id}`} name="nota" rows="2" maxlength="2000"></textarea>
+                <div class="botones">
+                  <button class="boton" type="submit" name="accion" value="resolver">Resolver</button>
+                  <button class="boton" type="submit" name="accion" value="descartar">Descartar</button>
+                </div>
+                <input type="hidden" name="id" value={r.id} />
+              </form>
+              {(p.estado === 'publicada' || (p.dueno && !p.dueno.suspendido && p.dueno.id !== cuenta?.id)) && (
+                <details class="mas">
+                  <summary>Ocultar la publicación o suspender la cuenta</summary>
+                  {p.estado === 'publicada' && (
+                    <form method="post" action="/api/moderacion" class="confirmar">
+                      <input type="hidden" name="pestana" value="reportes" />
+                      <input type="hidden" name="id" value={p.id} />
+                      <input type="hidden" name="nota" value={`Reporte: ${MOTIVOS_REPORTE[r.motivo]}`} />
+                      <label class="opcion"><input type="checkbox" name="confirmo" value="si" required /> Sacar {p.titulo} del Workshop</label>
+                      <button class="boton boton-peligro" type="submit" name="accion" value="ocultar">Ocultar publicación</button>
+                    </form>
+                  )}
+                  {p.dueno && !p.dueno.suspendido && p.dueno.id !== cuenta?.id && (
+                    <form method="post" action="/api/moderacion" class="confirmar">
+                      <input type="hidden" name="pestana" value="reportes" />
+                      <input type="hidden" name="id" value={p.dueno.id} />
+                      <input type="hidden" name="nota" value={`Reporte: ${MOTIVOS_REPORTE[r.motivo]}`} />
+                      <label class="opcion"><input type="checkbox" name="confirmo" value="si" required /> Que {p.dueno.usuario} no pueda publicar ni reportar</label>
+                      <button class="boton boton-peligro" type="submit" name="accion" value="suspender">Suspender a {p.dueno.usuario}</button>
+                    </form>
+                  )}
+                </details>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    )
+  )}
+
+  {pestana === 'registro' && (
+    <table class="apilable">
+      <thead><tr><th scope="col">Fecha</th><th scope="col">Quién</th><th scope="col">Acción</th><th scope="col">Nota</th></tr></thead>
+      <tbody>
+        {acciones.map((a) => (
+          <tr>
+            <td data-etiqueta="Fecha" class="suave">{fecha(a.creado)}</td>
+            <td data-etiqueta="Quién">{a.moderador?.usuario ?? 'Sistema'}</td>
+            <td class="principal-celda">{ACCIONES[a.accion] ?? a.accion}</td>
+            <td data-etiqueta="Nota">{a.nota}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )}
+</Base>
+
+<style>
+  .pestanas {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 8px 0 28px;
+  }
+  .cola {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 28px;
+  }
+  .cola > li {
+    background: var(--panel);
+    border-radius: var(--radio-imagen);
+    padding: 20px 24px;
+  }
+  .cabeza h2 {
+    margin: 0;
+    font-size: 1.3rem;
+  }
+  .cabeza p {
+    margin: 4px 0 0;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 16px;
+    margin: 16px 0;
+  }
+  dt {
+    color: var(--texto-suave);
+  }
+  dd {
+    margin: 0;
+    min-width: 0;
+  }
+  code {
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+  .acciones {
+    display: grid;
+    gap: 16px;
+  }
+  .decidir {
+    display: grid;
+    gap: 8px;
+    max-width: 640px;
+  }
+  .botones {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .mas {
+    margin-top: 16px;
+    border-top: 1px solid var(--borde);
+    padding-top: 8px;
+  }
+  .mas summary {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    color: var(--texto-suave);
+  }
+  .mas .confirmar {
+    margin-top: 12px;
+  }
+  .detalle {
+    white-space: pre-line;
+    max-width: 70ch;
+  }
+  @media (max-width: 640px) {
+    .pestanas {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      width: calc(100% + 2 * var(--margen));
+      margin-inline: calc(-1 * var(--margen));
+      padding-inline: var(--margen);
+    }
+    .pestanas::-webkit-scrollbar {
+      display: none;
+    }
+    .pestanas .pildora {
+      flex: none;
+    }
+    .cola > li {
+      padding: 16px;
+      border-radius: 12px;
+    }
+    .cabeza h2 {
+      font-size: 1.15rem;
+    }
+    dl {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    dd {
+      margin-bottom: 8px;
+    }
+    .botones .boton {
+      flex: 1 1 100%;
+    }
+    .acciones > form > .boton {
+      width: 100%;
+    }
+    .confirmar .boton {
+      width: 100%;
+    }
+  }
+</style>
